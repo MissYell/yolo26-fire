@@ -9,6 +9,7 @@ Runs your trained YOLO26n fire/smoke weights (best.pt) and serves the camera pag
 Only this computer can reach it (it listens on 127.0.0.1 and rejects other sites and hosts).
 """
 import argparse
+import fnmatch
 import sys
 import threading
 import time
@@ -22,6 +23,7 @@ HERE = Path(__file__).resolve().parent
 
 # Where to look for the weights if --weights is not given.
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]"}
+EXTRA_HOSTS = []  # filled from --allow-host, e.g. "*.trycloudflare.com"
 
 app = Flask(__name__, static_folder=None)
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # one camera frame is ~50 KB
@@ -37,14 +39,19 @@ def _host_only(value):
     return value.split(":")[0]
 
 
+def _host_allowed(host):
+    host = host.lower()
+    return host in LOCAL_HOSTS or any(fnmatch.fnmatch(host, pat) for pat in EXTRA_HOSTS)
+
+
 @app.before_request
-def only_this_computer():
-    # Same protection as the face-attendance app: other websites in your browser
-    # must not be able to use this server, and it must not answer on other names.
-    if _host_only(request.host or "") not in LOCAL_HOSTS:
+def only_allowed_sites():
+    # Other websites in your browser must not be able to use this server.
+    # Only this computer is allowed, plus any tunnel host listed with --allow-host.
+    if not _host_allowed(_host_only(request.host or "")):
         abort(403)
     origin = request.headers.get("Origin")
-    if origin and origin != f"http://{request.host}":
+    if origin and origin not in (f"http://{request.host}", f"https://{request.host}"):
         abort(403)
 
 
@@ -131,7 +138,10 @@ def main():
     ap.add_argument("--port", type=int, default=5050)
     ap.add_argument("--imgsz", type=int, default=640)
     ap.add_argument("--device", default="auto", help="auto, cpu, or a GPU number such as 0")
+    ap.add_argument("--allow-host", action="append", default=[],
+                    help='extra host name allowed, e.g. "*.trycloudflare.com" (repeatable)')
     args = ap.parse_args()
+    EXTRA_HOSTS.extend(h.lower() for h in args.allow_host)
 
     from ultralytics import YOLO  # imported late so --help is instant
 
