@@ -21,12 +21,6 @@ from flask import Flask, abort, jsonify, request, send_from_directory
 HERE = Path(__file__).resolve().parent
 
 # Where to look for the weights if --weights is not given.
-WEIGHT_CANDIDATES = [
-    HERE / "best.pt",
-    HERE.parent / "runs" / "fire_yolo26" / "weights" / "best.pt",
-    HERE / "runs" / "fire_yolo26" / "weights" / "best.pt",
-]
-
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]"}
 
 app = Flask(__name__, static_folder=None)
@@ -112,21 +106,24 @@ def detect():
     h, w = img.shape[:2]
     return jsonify(ms=round(ms, 1), w=w, h=h, detections=detections)
 
-
 def find_weights(arg):
+    # an explicit --weights path always wins
     if arg:
         p = Path(arg).expanduser()
         if p.is_file():
             return p
         sys.exit(f"Weights file not found: {p}")
-    for p in WEIGHT_CANDIDATES:
-        if p.is_file():
-            return p
-    sys.exit(
-        "Could not find best.pt. Put it next to server.py, or run:\n"
-        "    python server.py --weights D:\\YOLO_MISYEL\\runs\\fire_yolo26\\weights\\best.pt"
-    )
 
+    # otherwise use best.pt in the same folder as server.py
+    p = HERE / "best.pt"
+    if p.is_file():
+        return p
+
+    sys.exit(
+        f"Could not find best.pt in {HERE}\n"
+        "Put best.pt next to server.py, or run:\n"
+        '    python server.py --weights "C:\\full\\path\\to\\best.pt"'
+    )
 
 def main():
     ap = argparse.ArgumentParser(description="FireWatch model server")
