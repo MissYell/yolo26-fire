@@ -1,4 +1,4 @@
-# FireWatch live camera
+# PyroLens live camera
 
 Uses your laptop camera and your trained YOLO26n model (best.pt) to detect fire and smoke.
 
@@ -30,7 +30,3 @@ Keep the browser tab visible while it runs. Browsers slow down hidden tabs, whic
 Do not start a fire. Open a fire photo or video on your phone and hold it in front of the laptop camera,
 or press **Test with a photo or video** and pick a file.
 
-## Safety of the server
-
-It only listens on this computer (127.0.0.1) and rejects other website origins and host names,
-the same protection as the face-attendance app.
