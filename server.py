@@ -28,7 +28,7 @@ EXTRA_HOSTS = []  # filled from --allow-host, e.g. "*.trycloudflare.com"
 app = Flask(__name__, static_folder=None)
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # one camera frame is ~50 KB
 
-STATE = {"model": None, "device": "cpu", "weights": "", "imgsz": 640, "names": {}}
+STATE = {"model": None, "device": "cpu", "run_device": "cpu", "weights": "", "imgsz": 640, "names": {}}
 LOCK = threading.Lock()  # one prediction at a time on the GPU
 
 
@@ -44,6 +44,14 @@ def _host_allowed(host):
     return host in LOCAL_HOSTS or any(fnmatch.fnmatch(host, pat) for pat in EXTRA_HOSTS)
 
 
+def _origin_allowed(origin):
+    # same-origin requests, or a page served from one of the --allow-host tunnel names
+    if origin in (f"http://{request.host}", f"https://{request.host}"):
+        return True
+    origin_host = _host_only(origin.split("://", 1)[-1]).lower()
+    return any(fnmatch.fnmatch(origin_host, pat) for pat in EXTRA_HOSTS)
+
+
 @app.before_request
 def only_allowed_sites():
     # Other websites in your browser must not be able to use this server.
@@ -51,7 +59,7 @@ def only_allowed_sites():
     if not _host_allowed(_host_only(request.host or "")):
         abort(403)
     origin = request.headers.get("Origin")
-    if origin and origin not in (f"http://{request.host}", f"https://{request.host}"):
+    if origin and not _origin_allowed(origin):
         abort(403)
 
 
@@ -91,7 +99,7 @@ def detect():
     t0 = time.perf_counter()
     with LOCK:
         result = STATE["model"].predict(
-            img, conf=conf, imgsz=STATE["imgsz"], device=STATE["device"], verbose=False
+            img, conf=conf, imgsz=STATE["imgsz"], device=STATE["run_device"], verbose=False
         )[0]
     ms = (time.perf_counter() - t0) * 1000
 
@@ -162,7 +170,8 @@ def main():
 
     STATE.update(
         model=model,
-        device="GPU" if device != "cpu" else "CPU",
+        device="GPU" if device != "cpu" else "CPU",   # label shown on the page
+        run_device=device,                            # what the model is run on: 0 or "cpu"
         weights=str(weights),
         imgsz=args.imgsz,
         names={str(k): v for k, v in model.names.items()},
