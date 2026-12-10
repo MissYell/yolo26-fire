@@ -1,0 +1,27 @@
+# large / generated files
+datasets/
+runs/
+label_check/
+*.zip
+*.onnx
+
+# model weights: ignore all, except your trained fire model
+*.pt
+!best.pt
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+env/
+
+# editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# logs and secrets
+*.log
+.env
